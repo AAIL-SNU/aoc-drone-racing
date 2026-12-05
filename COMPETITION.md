@@ -148,7 +148,7 @@ Hard flying drains the pack faster, and both a drained pack (lower V_oc) and a l
 
 - All submissions are scored one at a time on the same Linux server, so timing is comparable.
 - The controller runs in its own process and exchanges only observations and actions with the simulator. On the scoring server each evaluation is pinned to one physical core and its memory is capped.
-- BLAS, OpenMP, numba, JAX and similar libraries are limited to one thread, and there is no GPU. Run neural networks on the CPU: train offline on your own machine and submit the weights in `assets/`.
+- BLAS, OpenMP, numba, JAX and similar libraries are limited to one thread, and there is no GPU.
 - The official environment is Python 3.12.12 with the versions pinned in `requirements.txt`. If you need a package that is not listed, ask the TAs at least one week before the competition; the list is frozen after that.
 - 50 Hz compute budget:
   - `act()` must return within **20 ms** of CPU time on the official server. Each call is charged all CPU the whole controller process used since the previous call returned. OS preemption therefore never makes a call late, extra threads only use up the budget faster, and work done by background threads between calls counts too.
@@ -162,7 +162,7 @@ Hard flying drains the pack faster, and both a drained pack (lower V_oc) and a l
 ```
 submission/
   controller.py        # defines Controller with reset(config) and act(observation)
-  assets/              # optional: modules, learning code, weights, precomputed trajectories, ...
+  assets/              # optional: modules, precomputed trajectories, lookup tables, ...
 ```
 
 - Only the uploaded submission (`controller.py`, or a ZIP of the `submission/` folder) is evaluated. Changes to the simulator (`src/drone_race/`) or any other file are not used for scoring.

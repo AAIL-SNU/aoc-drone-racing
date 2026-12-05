@@ -13,7 +13,7 @@ Welcome to the Autonomous Drone Racing competition for Applied Optimal Control C
 
 | Directory | Explanation | Do you edit it? |
 |---|---|---|
-| `submission/` | Your controller. The main code goes in `controller.py`. Put everything else in `assets/`: learning code, modules you split out, weights and other files. This is the folder you submit. | O |
+| `submission/` | Your controller. The main code goes in `controller.py`. Put everything else in `assets/`: modules you split out, precomputed trajectories and other files. This is the folder you submit. | O |
 | `examples/` | A simple PD controller to start from |  |
 | `config/tracks/` | The five tracks: `eight`, `twisted_eight`, `inner_loop`, `trefoil` and `coaster`, each in `<shape>.json` (track name `<shape>_track`). The official track is one of them with its gates moved at random (COMPETITION.md Section 3). `<shape>.png` shows each track from above, in 3D and as an altitude profile |  |
 | `config/race.json` | The default race (track, laps, disturbance) for `drone-race run`. Edit it to experiment; `git checkout config/race.json` restores it | O (for experiments) |
@@ -52,7 +52,7 @@ Everything you submit goes in `submission/`:
 ```
 submission/
   controller.py        # defines Controller; the interface is documented at its top
-  assets/              # everything else: modules, learning code, weights, precomputed trajectories, ...
+  assets/              # everything else: modules, precomputed trajectories, lookup tables, ...
     my_model.py        # imported from controller.py as `from assets import my_model`
 ```
 
