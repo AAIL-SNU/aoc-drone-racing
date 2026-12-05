@@ -85,7 +85,7 @@ The aerodynamic coefficients are RotorPy's Hummingbird parameters (`rotorpy.vehi
 
 ### Action
 
-Each control step, the controller returns a collective thrust T [N] along body +z and a body-rate command ω_cmd = (p, q, r) [rad/s]. A built-in rate loop, ω̇ ≈ 25 (ω_cmd − ω), tracks the command, followed by motor allocation, rotor saturation and motor lag. A rotor cannot push below zero: when the rate loop asks for more moment than that allows, the moment is scaled down (yaw first, then roll/pitch), so the rotors always deliver exactly the commanded thrust.
+Each control step, the controller returns a collective thrust T [N] along body +z and a body-rate command ω_cmd = (p, q, r) [rad/s]. A built-in rate loop, ω̇ ≈ 25 (ω_cmd − ω), tracks the command, followed by motor allocation, rotor saturation and motor lag. A rotor cannot push below zero, and the yaw moment only gets the room roll/pitch leave: a large yaw-rate error turns the body more slowly instead of adding thrust.
 
 ### Observation
 

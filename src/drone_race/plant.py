@@ -16,7 +16,8 @@ def nominal_parameters() -> dict:
 
 
 def _room(base, extra):
-    """Largest s in [0, 1] that keeps every rotor force base + s * extra non-negative."""
+    """Largest s in [0, 1] such that base + s * extra pushes no rotor force below zero
+    (a rotor already at or below zero may not be pushed further down)."""
     scale = 1.0
     for b, e in zip(base, extra):
         if e < 0:
@@ -25,15 +26,18 @@ def _room(base, extra):
 
 
 class _Multirotor(Multirotor):
-    """RotorPy's vehicle with rotor forces that cannot go negative.
+    """RotorPy's vehicle, with the yaw moment limited to what the rotors can give.
 
-    RotorPy inverts the mixing matrix and then clips negative rotor speeds to zero, so
-    a large moment (yaw above all) clips one pair of rotors while the other pair keeps
-    its extra force: the collective thrust exceeds the command, past the thrust limit
-    and the battery's account. When a rotor would go negative, scale the moment down
-    instead, yaw first and roll/pitch only if that is not enough. The moment columns
-    sum to zero, so the rotors still deliver exactly the commanded thrust. Otherwise
-    this is RotorPy's allocation, unchanged.
+    RotorPy inverts the mixing matrix and then clips negative rotor speeds to zero, so a
+    moment that drives one pair of rotors negative leaves the other pair's extra force
+    in place: the collective thrust exceeds the command. Yaw makes this large (its
+    torque per rotor force is small), so yaw-rate commands could fly far past the
+    thrust limit and the battery's account. Yaw therefore only gets the room roll/pitch
+    leave: it may not push any rotor below zero. Roll/pitch keep RotorPy's behaviour,
+    including the rotor clipping that keeps attitude authority at low thrust; the
+    collective excess that leaves is small, and while the body rates stay inside the
+    commandable +-3 rad/s it only appears below about 9 N.
+    Without saturation this is RotorPy's allocation, unchanged.
     """
 
     def get_cmd_motor_speeds(self, state, control):
@@ -41,12 +45,10 @@ class _Multirotor(Multirotor):
         if np.min(speeds) >= 0:
             return speeds
         moment = self.inertia @ (-self.k_w * (state["w"] - control["cmd_w"]))
-        base = self.TM_to_f[:, 0] * max(control["cmd_thrust"], 0.0)
-        roll_pitch = self.TM_to_f[:, 1:3] @ moment[:2]
+        force = self.TM_to_f[:, :3] @ np.array([control["cmd_thrust"], moment[0], moment[1]])
         yaw = self.TM_to_f[:, 3] * moment[2]
-        force = base + _room(base, roll_pitch) * roll_pitch
         force = force + _room(force, yaw) * yaw
-        return np.sqrt(np.maximum(force, 0.0) / self.k_eta)
+        return np.sign(force) * np.sqrt(np.abs(force) / self.k_eta)    # negative: clipped like RotorPy's
 
 
 class RotorPyPlant:
