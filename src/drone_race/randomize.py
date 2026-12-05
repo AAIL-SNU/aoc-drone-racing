@@ -86,7 +86,9 @@ def reference_path(track: Track, laps: int = 2, samples_per_leg: int = 60) -> np
 
 def threads_gates(track: Track, laps: int = 2) -> bool:
     """The reference path passes every gate in order, without frame contact or leaving the arena."""
-    rules = RaceRules(track, PublicConfig(track).vehicle_radius_m, laps=laps)
+    # The conservative contact test this check was written with: changing it would change
+    # which draws are accepted, and so the track every seed gives.
+    rules = RaceRules(track, PublicConfig(track).vehicle_radius_m, laps=laps, exact_contacts=False)
     path = reference_path(track, laps)
     kinds = [event.kind for a, b in zip(path[:-1], path[1:]) for event in rules.inspect(a, b)]
     return (kinds.count("gate_passed") == laps * len(track.gates) and kinds[-1] == "finished"

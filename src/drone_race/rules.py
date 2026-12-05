@@ -52,6 +52,60 @@ def segment_box_interval(start, end, box: Box, radius: float = 0.0):
     return float(enter), float(leave)
 
 
+def _box_distance(lo, hi, a, d, t: float) -> float:
+    """Distance from the point a + t d to the box [lo, hi] (plain floats, three axes)."""
+    total = 0.0
+    for axis in range(3):
+        x = a[axis] + t * d[axis]
+        gap = lo[axis] - x if x < lo[axis] else x - hi[axis] if x > hi[axis] else 0.0
+        total += gap * gap
+    return total ** 0.5
+
+
+def segment_sphere_box_interval(start, end, box: Box, radius: float):
+    """(enter, leave) fractions of the segment during which a sphere of ``radius`` centred
+    on it touches the box, or None. Exact, unlike segment_box_interval, which expands the
+    box by ``radius`` along each axis and so also reports contacts up to radius * sqrt(2)
+    from an edge and radius * sqrt(3) from a corner.
+
+    The distance to a box is convex along a line, so the contact set is one interval:
+    find the closest point, then the two crossings of ``radius`` by bisection.
+    """
+    coarse = segment_box_interval(start, end, box, radius)      # superset of the exact interval
+    if coarse is None:
+        return None
+    lo_t, hi_t = coarse
+    a = [float(x) for x in start]
+    d = [float(y) - x for x, y in zip(a, end)]
+    lo, hi = [float(x) for x in box.lower], [float(x) for x in box.upper]
+    dist = lambda t: _box_distance(lo, hi, a, d, t)              # noqa: E731
+    left, right = lo_t, hi_t                                    # golden-section search for the minimum
+    ratio = 0.5 * (5 ** 0.5 - 1)
+    for _ in range(80):
+        if right - left < 1e-13:
+            break
+        m1, m2 = right - ratio * (right - left), left + ratio * (right - left)
+        if dist(m1) <= dist(m2):
+            right = m2
+        else:
+            left = m1
+    closest = 0.5 * (left + right)
+    if dist(closest) > radius:
+        return None
+
+    def crossing(outside, inside):
+        for _ in range(60):
+            mid = 0.5 * (outside + inside)
+            if dist(mid) <= radius:
+                inside = mid
+            else:
+                outside = mid
+        return inside
+    enter = lo_t if dist(lo_t) <= radius else crossing(lo_t, closest)
+    leave = hi_t if dist(hi_t) <= radius else crossing(hi_t, closest)
+    return float(enter), float(leave)
+
+
 def segment_box_fraction(start, end, box: Box, radius: float = 0.0):
     """First contact fraction of the segment with a radius-expanded AABB, or None."""
     interval = segment_box_interval(start, end, box, radius)
@@ -102,14 +156,18 @@ class RaceRules:
     Touching a gate frame does not stop the flight. Each new contact with a gate is one
     ``gate_collision`` event: continuous contact is one event, separating and touching
     again is a new one, and touching two bars of the same gate at once is one event.
+    A contact is the collision sphere touching a bar, tested exactly. ``exact_contacts=False``
+    uses the older, conservative test (bars expanded by the radius along each axis); the
+    gate randomization keeps it so that every seed still draws the same track.
 
     Event kinds: ``gate_passed``, ``lap_completed``, ``gate_collision``, and the terminal
     ``finished``, ``collision`` (an obstacle) and ``out_of_bounds``. Every event carries
     the lap it happened in.
     """
 
-    def __init__(self, track: Track, radius: float, laps: int = 1):
+    def __init__(self, track: Track, radius: float, laps: int = 1, *, exact_contacts: bool = True):
         self.track, self.radius, self.laps = track, radius, laps
+        self._contact_interval = segment_sphere_box_interval if exact_contacts else segment_box_interval
         self.count = len(track.gates)
         self.progress = 0              # gates passed in order since the start
         self._touching = set()         # gates in contact at the end of the last segment
@@ -168,7 +226,7 @@ class RaceRules:
         """Fractions where a new contact with this gate's frame begins; updates the contact state."""
         a, b = gate_local(start, gate), gate_local(end, gate)
         intervals = sorted(interval for box in frame_boxes(gate)
-                           if (interval := segment_box_interval(a, b, box, self.radius)) is not None)
+                           if (interval := self._contact_interval(a, b, box, self.radius)) is not None)
         merged = []                    # bars touched at overlapping times form one contact
         for enter, leave in intervals:
             if merged and enter <= merged[-1][1] + _EPS:
